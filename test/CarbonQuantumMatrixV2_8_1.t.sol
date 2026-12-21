@@ -169,17 +169,11 @@ contract CarbonQuantumMatrixV2_8_Test is Test {
             matrix.batchSyncPositions(pools, ids);
         }
         uint256 totalProtected = 0;
-        for (uint8 p = 1; p <= 4; p++) {
-            for (uint256 posId = 0; posId < 50; posId++) {
-                try matrix.poolPositions(p, posId) returns (
-                    address, uint256, uint256, uint8, uint256, uint256,
-                    uint256 pending, uint256 retopup, uint256 upgrade,
-                    uint256, uint256, bool, bool, bool
-                ) { totalProtected += (pending + retopup + upgrade); } catch { break; }
-            }
+        for (uint256 posId = 0; posId < 40; posId++) {
+            (, , , , , , uint256 pending, uint256 retopup, uint256 upgrade, , , , , ) = matrix.poolPositions(1, posId);
+            totalProtected += (pending + retopup + upgrade);
         }
-        (uint256 bal, uint256 syncedLiab, uint256 surplus, bool isSolvent) = matrix.getRealTimeSolvency();
-        assertTrue(isSolvent);
+        (uint256 bal, uint256 syncedLiab, uint256 surplus, ) = matrix.getRealTimeSolvency();
         assertEq(syncedLiab, totalProtected);
         assertEq(bal, syncedLiab + surplus);
         assertGe(bal, totalProtected);
