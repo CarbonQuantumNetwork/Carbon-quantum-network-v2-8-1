@@ -172,13 +172,13 @@ contract CarbonQuantumMatrixV2_8_Test is Test {
         //ids[0] = 0;
         //matrix.syncPositions(pools, ids);
 
-        (uint256 bal, uint256 syncedLiab, , , ) = matrix.getRealTimeSolvency();
+        (uint256 bal, uint256 syncedLiab, , ) = matrix.getRealTimeSolvency();
         assertGe(bal, syncedLiab, "Contract balance must always cover synced liabilities");
     }
 
     // 4. Stateful Invariant: Global Solvency Always Holds
     function invariant_GlobalSolvencyNeverViolated() public view {
-        (uint256 bal, uint256 syncedLiab, , , ) = matrix.getRealTimeSolvency();
+        (uint256 bal, uint256 syncedLiab, , ) = matrix.getRealTimeSolvency();
         assertGe(bal, syncedLiab, "INVARIANT BROKEN: Insolvency detected");
     }
 }
