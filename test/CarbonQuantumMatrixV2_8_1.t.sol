@@ -166,7 +166,7 @@ contract CarbonQuantumMatrixV2_8_Test is Test {
         for (uint256 i = 12; i <= 18; i++) { _register(i, u3); }
         for (uint256 i = 19; i <= 25; i++) { _register(i, u4); }
 
-        vm.warp(block.timestamp + 10 days);
+        vm.warp(block.timestamp + 30 days);
         uint8[] memory pools = new uint8[](20);
         uint256[] memory ids = new uint256[](20);
         for (uint256 idx = 0; idx < 20; idx++) { pools[idx] = 1; ids[idx] = idx; }
@@ -174,7 +174,7 @@ contract CarbonQuantumMatrixV2_8_Test is Test {
 
         uint256 totalProtected = 0;
         for (uint256 posId = 0; posId < 20; posId++) {
-            (, , , , , , uint256 pending, uint256 retopup, uint256 upgrade, , , , , ) = matrix.poolPositions(1, posId);
+            (, , , , , , uint256 pending, , , uint256 retopup, uint256 upgrade, , , ) = matrix.poolPositions(1, posId);
             totalProtected += (pending + retopup + upgrade);
         }
 
