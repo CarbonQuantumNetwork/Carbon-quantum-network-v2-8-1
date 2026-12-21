@@ -6,9 +6,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: foundry-rs/foundry-toolchain@v1
-      - name: Setup Foundry & Run Tests
+      - name: Configure Foundry & Run Tests
         run: |
-          forge init --force --no-git
-          rm -f src/Counter.sol test/Counter.t.sol script/Counter.s.sol
+          mkdir -p lib
+          git clone --depth 1 https://github.com lib/forge-std
+          cat << 'EOF' > foundry.toml
+          [profile.default]
+          src = "src"
+          out = "out"
+          libs = ["lib"]
+          solc_version = "0.8.20"
+          optimizer = true
+          optimizer_runs = 200
+          via_ir = true
+          remappings = ["forge-std/=lib/forge-std/src/"]
+          EOF
           forge test -vvv
-          
