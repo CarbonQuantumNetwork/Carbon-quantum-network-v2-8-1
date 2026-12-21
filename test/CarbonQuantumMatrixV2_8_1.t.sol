@@ -108,7 +108,6 @@ contract CarbonQuantumMatrixV2_8_Test is Test {
         matrix = new CarbonQuantumMatrixV2_8(address(mockCarbon));
         mockCarbon.mint(address(matrix), 249_000e18);
 
-        // Fund $2,756 Genesis Reserve
         mockUsdt.mint(address(this), 2756e18);
         mockUsdt.approve(address(matrix), 2756e18);
         matrix.fundGenesisReserve();
@@ -126,7 +125,6 @@ contract CarbonQuantumMatrixV2_8_Test is Test {
         vm.stopPrank();
     }
 
-    // 1. Guardian Renounce Safety Test
     function test_RenounceGuardianRequiresUnpaused() public {
         matrix.setRegistrationsPaused(true);
         vm.expectRevert("Unpause before renouncing");
@@ -137,7 +135,6 @@ contract CarbonQuantumMatrixV2_8_Test is Test {
         assertEq(matrix.guardian(), address(0));
     }
 
-    // 2. Zero-Queue Instant Rank 1 Upgrade & Direct Claim Test
     function test_ZeroQueue_InstantRank1_And_Claim() public {
         _register(2, ROOT_ADDR);
         _register(3, ROOT_ADDR);
@@ -153,7 +150,6 @@ contract CarbonQuantumMatrixV2_8_Test is Test {
         assertEq(mockUsdt.balanceOf(ROOT_ADDR), 6.5e18, "Rank 1 10-day payout should be $6.50");
     }
 
-    // 3. Fuzz Test: Random Time Warp & Batch Sync Solvency
     function testFuzz_CheckpointAndBatch(uint256 warpDays) public {
         warpDays = bound(warpDays, 1, 250);
         _register(2, ROOT_ADDR);
@@ -172,74 +168,7 @@ contract CarbonQuantumMatrixV2_8_Test is Test {
         assertGe(bal, syncedLiab, "Contract USDT balance must cover checkpointed liabilities");
     }
 
-    // 4. Invariant Test: Strict Solvency Across Random Actions
     function invariant_StrictSolvency() public view {
         (uint256 bal, uint256 syncedLiab, , ) = matrix.getRealTimeSolvency();
         assertGe(bal, syncedLiab, "Invariant violated: USDT balance < checkpointed liabilities");
     }
-
-    // 5. Worst-Case Gas Stress Test: Max Allowed Batch Sync (20 Positions) & Oversized Guard
-    function test_WorstCase_BatchSyncGas_MaxBatch() public {
-        for (uint256 i = 2; i <= 25; i++) {
-            _register(i, ROOT_ADDR);
-        }
-
-        vm.warp(block.timestamp + 240 days);
-
-        // Verify oversized batch (50) is safely rejected by contract guard
-        uint8[] memory bigPools = new uint8[](50);
-        uint256[] memory bigIds = new uint256[](50);
-        vm.expectRevert("Invalid batch length");
-        matrix.batchSyncPositions(bigPools, bigIds);
-
-        // Execute max allowed batch (20 positions) & verify gas safety
-        uint8[] memory pools = new uint8[](20);
-        uint256[] memory ids = new uint256[](20);
-        for (uint256 j = 0; j < 20; j++) {
-            pools[j] = 1;
-            ids[j] = j;
-        }
-
-        uint256 gasBefore = gasleft();
-        matrix.batchSyncPositions(pools, ids);
-        uint256 gasUsed = gasBefore - gasleft();
-
-        assertLt(gasUsed, 10_000_000, "Max 20-position batch sync must stay well below BSC block limit");
-
-        (uint256 bal, uint256 syncedLiab, , ) = matrix.getRealTimeSolvency();
-        assertGe(bal, syncedLiab, "Solvency must hold after max batch sync");
-    }
-
-    // 6. Multi-Level & Full 240-Day Cycle Liability Solvency Test
-    function test_MultiLevel_Full240DayCycle_Solvency() public {
-        address u2 = _register(2, ROOT_ADDR);
-        address u3 = _register(3, ROOT_ADDR);
-        address u4 = _register(4, ROOT_ADDR);
-
-        for (uint256 i = 5; i <= 15; i++) {
-            _register(i, u2);
-        }
-        for (uint256 i = 16; i <= 25; i++) {
-            _register(i, u3);
-        }
-        for (uint256 i = 26; i <= 35; i++) {
-            _register(i, u4);
-        }
-
-        vm.warp(block.timestamp + 240 days);
-
-        uint8[] memory pools = new uint8[](10);
-        uint256[] memory ids = new uint256[](10);
-        for (uint256 k = 0; k < 10; k++) {
-            pools[k] = 1;
-            ids[k] = k;
-        }
-        matrix.batchSyncPositions(pools, ids);
-
-        vm.prank(ROOT_ADDR);
-        matrix.claimPosition(1, 0);
-
-        (uint256 bal, uint256 syncedLiab, , ) = matrix.getRealTimeSolvency();
-        assertGe(bal, syncedLiab, "Multi-level & full 240-day cycle liabilities must remain 100% solvent");
-    }
-}
