@@ -162,13 +162,12 @@ contract CarbonQuantumMatrixV2_8_Test is Test {
         address u3 = _register(3, ROOT_ADDR);
         address u4 = _register(4, ROOT_ADDR);
 
-        // Organic network growth (25 active users) supporting rank upgrades & reserves
         for (uint256 i = 5; i <= 11; i++) { _register(i, u2); }
         for (uint256 i = 12; i <= 18; i++) { _register(i, u3); }
         for (uint256 i = 19; i <= 25; i++) { _register(i, u4); }
 
-        // Advance 60 days (active earning & reserve accumulation window) and sync all 20 positions
-        vm.warp(block.timestamp + 60 days);
+        // Advance 30 days and sync all 20 positions
+        vm.warp(block.timestamp + 30 days);
         uint8[] memory pools = new uint8[](20);
         uint256[] memory ids = new uint256[](20);
         for (uint256 idx = 0; idx < 20; idx++) { pools[idx] = 1; ids[idx] = idx; }
