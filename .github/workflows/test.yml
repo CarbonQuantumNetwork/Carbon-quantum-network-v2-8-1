@@ -52,8 +52,8 @@ jobs:
 
       - name: Run Slither Security Audit
         run: |
-          slither src/CarbonQuantumMatrixV2_8_1.sol --solc-remaps "@=lib/" --exclude-informational --exclude-low || true
-          slither src/CarbonQuantumMatrixV2_8_1.sol --checklist > SLITHER_AUDIT_REPORT.md || true
+          slither src/CarbonQuantumMatrixV2_8_1.sol --solc-args "--via-ir --optimize" --exclude-informational --exclude-low || true
+          slither src/CarbonQuantumMatrixV2_8_1.sol --solc-args "--via-ir --optimize" --checklist > SLITHER_AUDIT_REPORT.md || true
 
       - name: Upload Security Report Artifact
         uses: actions/upload-artifact@v4
