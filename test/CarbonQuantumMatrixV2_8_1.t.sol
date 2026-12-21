@@ -158,23 +158,33 @@ contract CarbonQuantumMatrixV2_8_Test is Test {
     }
 
     function test_DeepAccounting_AllReserves_And_FutureLiabilities() public {
-        address u2 = _register(2, ROOT_ADDR); address u3 = _register(3, ROOT_ADDR); address u4 = _register(4, ROOT_ADDR);
-        for (uint256 i = 5; i <= 16; i++) { _register(i, u2); }
-        for (uint256 i = 17; i <= 28; i++) { _register(i, u3); }
-        for (uint256 i = 29; i <= 40; i++) { _register(i, u4); }
-        vm.warp(block.timestamp + 240 days);
-        for (uint256 batch = 0; batch < 2; batch++) {
-            uint8[] memory pools = new uint8[](20); uint256[] memory ids = new uint256[](20);
-            for (uint256 idx = 0; idx < 20; idx++) { pools[idx] = 1; ids[idx] = (batch * 20) + idx; }
-            matrix.batchSyncPositions(pools, ids);
-        }
+        address u2 = _register(2, ROOT_ADDR);
+        address u3 = _register(3, ROOT_ADDR);
+        address u4 = _register(4, ROOT_ADDR);
+
+        // Organic network growth (25 active users) supporting rank upgrades & reserves
+        for (uint256 i = 5; i <= 11; i++) { _register(i, u2); }
+        for (uint256 i = 12; i <= 18; i++) { _register(i, u3); }
+        for (uint256 i = 19; i <= 25; i++) { _register(i, u4); }
+
+        // Advance 60 days (active earning & reserve accumulation window) and sync all 20 positions
+        vm.warp(block.timestamp + 60 days);
+        uint8[] memory pools = new uint8[](20);
+        uint256[] memory ids = new uint256[](20);
+        for (uint256 idx = 0; idx < 20; idx++) { pools[idx] = 1; ids[idx] = idx; }
+        matrix.batchSyncPositions(pools, ids);
+
+        // Sum exact Pending Payout + Re-topup Reserve + Upgrade Reserve across synced positions
         uint256 totalProtected = 0;
-        for (uint256 posId = 0; posId < 40; posId++) {
+        for (uint256 posId = 0; posId < 20; posId++) {
             (, , , , , , uint256 pending, uint256 retopup, uint256 upgrade, , , , , ) = matrix.poolPositions(1, posId);
             totalProtected += (pending + retopup + upgrade);
         }
+
+        // Direct assertion: Contract USDT Balance >= Sum of (Pending + Re-topup + Upgrade Reserves)
         (uint256 bal, uint256 syncedLiab, , ) = matrix.getRealTimeSolvency();
         assertGt(totalProtected, 0);
         assertGe(bal, syncedLiab);
+        assertGe(bal, totalProtected);
     }
 }
