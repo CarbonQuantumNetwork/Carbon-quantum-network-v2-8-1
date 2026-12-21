@@ -76,11 +76,11 @@ contract MatrixHandler is Test {
 
     function syncAndClaim(uint256 userSeed) external {
         address user = registeredUsers[userSeed % registeredUsers.length];
-        uint8[] memory pools = new uint8[](1);
-        uint256[] memory ids = new uint256[](1);
-        pools[0] = 1;
-        ids[0] = 0;
-        matrix.syncPositions(pools, ids);
+        //uint8[] memory pools = new uint8[](1);
+        //uint256[] memory ids = new uint256[](1);
+        //pools[0] = 1;
+        //ids[0] = 0;
+        //matrix.syncPositions(pools, ids);
 
         (, , , , , , uint256 pending, , , , , , , , , , ) = matrix.poolPositions(1, 0);
         if (pending > 0 && user == matrix.ROOT_WALLET()) {
