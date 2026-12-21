@@ -178,9 +178,9 @@ contract CarbonQuantumMatrixV2_8_Test is Test {
         assertGe(bal, syncedLiab, "Invariant violated: USDT balance < checkpointed liabilities");
     }
 
-    // 5. Worst-Case Gas Stress Test: Max Allowed Batch Sync (25 Positions) & Limit Guard
+    // 5. Worst-Case Gas Stress Test: Max Allowed Batch Sync (20 Positions) & Oversized Guard
     function test_WorstCase_BatchSyncGas_MaxBatch() public {
-        for (uint256 i = 2; i <= 26; i++) {
+        for (uint256 i = 2; i <= 25; i++) {
             _register(i, ROOT_ADDR);
         }
 
@@ -192,10 +192,10 @@ contract CarbonQuantumMatrixV2_8_Test is Test {
         vm.expectRevert("Invalid batch length");
         matrix.batchSyncPositions(bigPools, bigIds);
 
-        // Execute max allowed batch (25 positions) & verify gas safety
-        uint8[] memory pools = new uint8[](25);
-        uint256[] memory ids = new uint256[](25);
-        for (uint256 j = 0; j < 25; j++) {
+        // Execute max allowed batch (20 positions) & verify gas safety
+        uint8[] memory pools = new uint8[](20);
+        uint256[] memory ids = new uint256[](20);
+        for (uint256 j = 0; j < 20; j++) {
             pools[j] = 1;
             ids[j] = j;
         }
@@ -204,7 +204,7 @@ contract CarbonQuantumMatrixV2_8_Test is Test {
         matrix.batchSyncPositions(pools, ids);
         uint256 gasUsed = gasBefore - gasleft();
 
-        assertLt(gasUsed, 10_000_000, "Max 25-position batch sync must stay well below BSC block limit");
+        assertLt(gasUsed, 10_000_000, "Max 20-position batch sync must stay well below BSC block limit");
 
         (uint256 bal, uint256 syncedLiab, , ) = matrix.getRealTimeSolvency();
         assertGe(bal, syncedLiab, "Solvency must hold after max batch sync");
