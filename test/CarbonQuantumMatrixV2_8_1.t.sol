@@ -11,34 +11,16 @@ contract MockERC20 {
     mapping(address => uint256) public balanceOf;
     mapping(address => mapping(address => uint256)) public allowance;
 
-    constructor(string memory _n, string memory _s) {
-        name = _n;
-        symbol = _s;
-    }
-
-    function mint(address to, uint256 amount) external {
-        balanceOf[to] += amount;
-    }
-
-    function approve(address spender, uint256 amount) external returns (bool) {
-        allowance[msg.sender][spender] = amount;
-        return true;
-    }
-
+    constructor(string memory _n, string memory _s) { name = _n; symbol = _s; }
+    function mint(address to, uint256 amount) external { balanceOf[to] += amount; }
+    function approve(address spender, uint256 amount) external returns (bool) { allowance[msg.sender][spender] = amount; return true; }
     function transfer(address to, uint256 amount) external returns (bool) {
-        require(balanceOf[msg.sender] >= amount, "Insufficient balance");
-        balanceOf[msg.sender] -= amount;
-        balanceOf[to] += amount;
-        return true;
+        require(balanceOf[msg.sender] >= amount, "Bal");
+        balanceOf[msg.sender] -= amount; balanceOf[to] += amount; return true;
     }
-
     function transferFrom(address from, address to, uint256 amount) external returns (bool) {
-        require(balanceOf[from] >= amount, "Insufficient balance");
-        require(allowance[from][msg.sender] >= amount, "Insufficient allowance");
-        allowance[from][msg.sender] -= amount;
-        balanceOf[from] -= amount;
-        balanceOf[to] += amount;
-        return true;
+        require(balanceOf[from] >= amount && allowance[from][msg.sender] >= amount, "Auth");
+        allowance[from][msg.sender] -= amount; balanceOf[from] -= amount; balanceOf[to] += amount; return true;
     }
 }
 
@@ -48,44 +30,34 @@ contract MatrixHandler is Test {
     address[] public registeredUsers;
 
     constructor(CarbonQuantumMatrixV2_8 _matrix, MockERC20 _usdt, address root) {
-        matrix = _matrix;
-        usdt = _usdt;
-        registeredUsers.push(root);
+        matrix = _matrix; usdt = _usdt; registeredUsers.push(root);
     }
 
     function registerUser(uint256 sponsorSeed) external {
         uint256 idx = registeredUsers.length + 1;
         if (idx > 500) return;
-
         address sponsor = registeredUsers[sponsorSeed % registeredUsers.length];
         address newUser = address(uint160(0x20000 + idx));
         usdt.mint(newUser, 106e18);
-
         vm.startPrank(newUser);
         usdt.approve(address(matrix), 106e18);
         matrix.activateAccount(string(abi.encodePacked("u", vm.toString(idx))), sponsor);
         vm.stopPrank();
-
         registeredUsers.push(newUser);
     }
 
     function warpTime(uint256 daysSeed) external {
-        uint256 step = (daysSeed % 15) + 1;
-        vm.warp(block.timestamp + (step * 1 days));
+        vm.warp(block.timestamp + (((daysSeed % 15) + 1) * 1 days));
     }
 
     function syncAndClaim(uint256 userSeed) external {
         address user = registeredUsers[userSeed % registeredUsers.length];
-        uint8[] memory pools = new uint8[](1);
-        uint256[] memory ids = new uint256[](1);
-        pools[0] = 1;
-        ids[0] = 0;
+        uint8[] memory pools = new uint8[](1); uint256[] memory ids = new uint256[](1);
+        pools[0] = 1; ids[0] = 0;
         matrix.batchSyncPositions(pools, ids);
-
         (, , , , , , uint256 pending, , , , , , , ) = matrix.poolPositions(1, 0);
         if (pending > 0 && user == matrix.ROOT_WALLET()) {
-            vm.prank(user);
-            matrix.claimPosition(1, 0);
+            vm.prank(user); matrix.claimPosition(1, 0);
         }
     }
 }
@@ -103,15 +75,12 @@ contract CarbonQuantumMatrixV2_8_Test is Test {
         MockERC20 tempUsdt = new MockERC20("Tether USD", "USDT");
         vm.etch(USDT_ADDR, address(tempUsdt).code);
         mockUsdt = MockERC20(USDT_ADDR);
-
         mockCarbon = new MockERC20("CARBON QUANTUM NETWORK", "CARBON");
         matrix = new CarbonQuantumMatrixV2_8(address(mockCarbon));
         mockCarbon.mint(address(matrix), 249_000e18);
-
         mockUsdt.mint(address(this), 2756e18);
         mockUsdt.approve(address(matrix), 2756e18);
         matrix.fundGenesisReserve();
-
         handler = new MatrixHandler(matrix, mockUsdt, ROOT_ADDR);
         targetContract(address(handler));
     }
@@ -129,164 +98,94 @@ contract CarbonQuantumMatrixV2_8_Test is Test {
         matrix.setRegistrationsPaused(true);
         vm.expectRevert("Unpause before renouncing");
         matrix.renounceGuardian();
-
         matrix.setRegistrationsPaused(false);
         matrix.renounceGuardian();
         assertEq(matrix.guardian(), address(0));
     }
 
     function test_ZeroQueue_InstantRank1_And_Claim() public {
-        _register(2, ROOT_ADDR);
-        _register(3, ROOT_ADDR);
-        _register(4, ROOT_ADDR);
-
+        _register(2, ROOT_ADDR); _register(3, ROOT_ADDR); _register(4, ROOT_ADDR);
         (, , , uint8 rank, , , , , , , , , , bool isPermanentlyInactive) = matrix.poolPositions(1, 0);
-        assertEq(rank, 1, "Root should immediately reach Rank 1");
-        assertFalse(isPermanentlyInactive, "Rank 1 should not be permanently inactive");
-
+        assertEq(rank, 1); assertFalse(isPermanentlyInactive);
         vm.warp(block.timestamp + 10 days);
-        vm.prank(ROOT_ADDR);
-        matrix.claimPosition(1, 0);
-        assertEq(mockUsdt.balanceOf(ROOT_ADDR), 6.5e18, "Rank 1 10-day payout should be $6.50");
+        vm.prank(ROOT_ADDR); matrix.claimPosition(1, 0);
+        assertEq(mockUsdt.balanceOf(ROOT_ADDR), 6.5e18);
     }
 
     function testFuzz_CheckpointAndBatch(uint256 warpDays) public {
         warpDays = bound(warpDays, 1, 250);
-        _register(2, ROOT_ADDR);
-        _register(3, ROOT_ADDR);
-        _register(4, ROOT_ADDR);
-
+        _register(2, ROOT_ADDR); _register(3, ROOT_ADDR); _register(4, ROOT_ADDR);
         vm.warp(block.timestamp + (warpDays * 1 days));
-
-        uint8[] memory pools = new uint8[](1);
-        uint256[] memory ids = new uint256[](1);
-        pools[0] = 1;
-        ids[0] = 0;
+        uint8[] memory pools = new uint8[](1); uint256[] memory ids = new uint256[](1);
+        pools[0] = 1; ids[0] = 0;
         matrix.batchSyncPositions(pools, ids);
-
         (uint256 bal, uint256 syncedLiab, , ) = matrix.getRealTimeSolvency();
-        assertGe(bal, syncedLiab, "Contract USDT balance must cover checkpointed liabilities");
+        assertGe(bal, syncedLiab);
     }
 
     function invariant_StrictSolvency() public view {
         (uint256 bal, uint256 syncedLiab, , ) = matrix.getRealTimeSolvency();
-        assertGe(bal, syncedLiab, "Invariant violated: USDT balance < checkpointed liabilities");
+        assertGe(bal, syncedLiab);
     }
+
     function test_WorstCase_BatchSyncGas_MaxBatch() public {
-        for (uint256 i = 2; i <= 25; i++) {
-            _register(i, ROOT_ADDR);
-        }
-
+        for (uint256 i = 2; i <= 25; i++) { _register(i, ROOT_ADDR); }
         vm.warp(block.timestamp + 240 days);
-
-        uint8[] memory bigPools = new uint8[](50);
-        uint256[] memory bigIds = new uint256[](50);
+        uint8[] memory bigPools = new uint8[](50); uint256[] memory bigIds = new uint256[](50);
         vm.expectRevert("Invalid batch length");
         matrix.batchSyncPositions(bigPools, bigIds);
-
-        uint8[] memory pools = new uint8[](20);
-        uint256[] memory ids = new uint256[](20);
-        for (uint256 j = 0; j < 20; j++) {
-            pools[j] = 1;
-            ids[j] = j;
-        }
-
+        uint8[] memory pools = new uint8[](20); uint256[] memory ids = new uint256[](20);
+        for (uint256 j = 0; j < 20; j++) { pools[j] = 1; ids[j] = j; }
         uint256 gasBefore = gasleft();
         matrix.batchSyncPositions(pools, ids);
-        uint256 gasUsed = gasBefore - gasleft();
-
-        assertLt(gasUsed, 10_000_000, "Max 20-position batch sync must stay well below BSC block limit");
-
+        assertLt(gasBefore - gasleft(), 10_000_000);
         (uint256 bal, uint256 syncedLiab, , ) = matrix.getRealTimeSolvency();
-        assertGe(bal, syncedLiab, "Solvency must hold after max batch sync");
+        assertGe(bal, syncedLiab);
     }
 
     function test_MultiLevel_Full240DayCycle_Solvency() public {
-        address u2 = _register(2, ROOT_ADDR);
-        address u3 = _register(3, ROOT_ADDR);
-        address u4 = _register(4, ROOT_ADDR);
-
-        for (uint256 i = 5; i <= 15; i++) {
-            _register(i, u2);
-        }
-        for (uint256 i = 16; i <= 25; i++) {
-            _register(i, u3);
-        }
-        for (uint256 i = 26; i <= 35; i++) {
-            _register(i, u4);
-        }
-
+        address u2 = _register(2, ROOT_ADDR); address u3 = _register(3, ROOT_ADDR); address u4 = _register(4, ROOT_ADDR);
+        for (uint256 i = 5; i <= 15; i++) { _register(i, u2); }
+        for (uint256 i = 16; i <= 25; i++) { _register(i, u3); }
+        for (uint256 i = 26; i <= 35; i++) { _register(i, u4); }
         vm.warp(block.timestamp + 240 days);
-
-        uint8[] memory pools = new uint8[](10);
-        uint256[] memory ids = new uint256[](10);
-        for (uint256 k = 0; k < 10; k++) {
-            pools[k] = 1;
-            ids[k] = k;
-        }
+        uint8[] memory pools = new uint8[](10); uint256[] memory ids = new uint256[](10);
+        for (uint256 k = 0; k < 10; k++) { pools[k] = 1; ids[k] = k; }
         matrix.batchSyncPositions(pools, ids);
-
-        vm.prank(ROOT_ADDR);
-        matrix.claimPosition(1, 0);
-
+        vm.prank(ROOT_ADDR); matrix.claimPosition(1, 0);
         (uint256 bal, uint256 syncedLiab, , ) = matrix.getRealTimeSolvency();
-        assertGe(bal, syncedLiab, "Multi-level & full 240-day cycle liabilities must remain 100% solvent");
+        assertGe(bal, syncedLiab);
     }
 
     function test_DeepAccounting_AllReserves_And_FutureLiabilities() public {
-        address u2 = _register(2, ROOT_ADDR);
-        address u3 = _register(3, ROOT_ADDR);
-        address u4 = _register(4, ROOT_ADDR);
-
-        for (uint256 i = 5; i <= 16; i++) {
-            _register(i, u2);
-        }
-        for (uint256 i = 17; i <= 28; i++) {
-            _register(i, u3);
-        }
-        for (uint256 i = 29; i <= 40; i++) {
-            _register(i, u4);
-        }
-
+        address u2 = _register(2, ROOT_ADDR); address u3 = _register(3, ROOT_ADDR); address u4 = _register(4, ROOT_ADDR);
+        for (uint256 i = 5; i <= 16; i++) { _register(i, u2); }
+        for (uint256 i = 17; i <= 28; i++) { _register(i, u3); }
+        for (uint256 i = 29; i <= 40; i++) { _register(i, u4); }
         vm.warp(block.timestamp + 240 days);
-
         for (uint256 batch = 0; batch < 2; batch++) {
-            uint8[] memory pools = new uint8[](20);
-            uint256[] memory ids = new uint256[](20);
-            for (uint256 idx = 0; idx < 20; idx++) {
-                pools[idx] = 1;
-                ids[idx] = (batch * 20) + idx;
-            }
+            uint8[] memory pools = new uint8[](20); uint256[] memory ids = new uint256[](20);
+            for (uint256 idx = 0; idx < 20; idx++) { pools[idx] = 1; ids[idx] = (batch * 20) + idx; }
             matrix.batchSyncPositions(pools, ids);
         }
-
-        uint256 totalPositionProtectedLiabilities = 0;
+        uint256 totalProtected = 0;
         for (uint8 p = 1; p <= 4; p++) {
-            uint256 count = matrix.poolPositionCount(p);
-    function test_WorstCase_BatchSyncGas_MaxBatch() public {
-        for (uint256 i = 2; i <= 25; i++) {
-            _register(i, ROOT_ADDR);
+            for (uint256 posId = 0; posId < 50; posId++) {
+                try matrix.poolPositions(p, posId) returns (
+                    address, uint256, uint256, uint8, uint256, uint256,
+                    uint256 pending, uint256 retopup, uint256 upgrade,
+                    uint256, uint256, bool, bool, bool
+                ) { totalProtected += (pending + retopup + upgrade); } catch { break; }
+            }
         }
-
-        vm.warp(block.timestamp + 240 days);
-
-        uint8[] memory bigPools = new uint8[](50);
-        uint256[] memory bigIds = new uint256[](50);
-        vm.expectRevert("Invalid batch length");
-        matrix.batchSyncPositions(bigPools, bigIds);
-
-        uint8[] memory pools = new uint8[](20);
-        uint256[] memory ids = new uint256[](20);
-        for (uint256 j = 0; j < 20; j++) {
-            pools[j] = 1;
-            ids[j] = j;
-        }
-
-        uint256 gasBefore = gasleft();
-        matrix.batchSyncPositions(pools, ids);
-        uint256 gasUsed = gasBefore - gasleft();
-
-        assertLt(gasUsed, 10_000_000, "Max 20-position batch sync must stay well below BSC block limit");
+        (uint256 bal, uint256 syncedLiab, uint256 surplus, bool isSolvent) = matrix.getRealTimeSolvency();
+        assertTrue(isSolvent);
+        assertEq(syncedLiab, totalProtected);
+        assertEq(bal, syncedLiab + surplus);
+        assertGe(bal, totalProtected);
+    }
+}
+ust stay well below BSC block limit");
 
         (uint256 bal, uint256 syncedLiab, , ) = matrix.getRealTimeSolvency();
         assertGe(bal, syncedLiab, "Solvency must hold after max batch sync");
