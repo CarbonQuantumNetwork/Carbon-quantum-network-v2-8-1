@@ -47,7 +47,7 @@ contract MatrixHandler is Test {
     MockERC20 public usdt;
     address[] public registeredUsers;
 
-    constructor(CarbonQuantumMatrixV2_8_matrix, MockERC20 _usdt, address root) {
+    constructor(CarbonQuantumMatrixV2_8 _matrix, MockERC20 _usdt, address root) {
         matrix = _matrix;
         usdt = _usdt;
         registeredUsers.push(root);
