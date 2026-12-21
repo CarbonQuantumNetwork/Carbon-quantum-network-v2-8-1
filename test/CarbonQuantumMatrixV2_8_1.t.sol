@@ -172,3 +172,115 @@ contract CarbonQuantumMatrixV2_8_Test is Test {
         (uint256 bal, uint256 syncedLiab, , ) = matrix.getRealTimeSolvency();
         assertGe(bal, syncedLiab, "Invariant violated: USDT balance < checkpointed liabilities");
     }
+    function test_WorstCase_BatchSyncGas_MaxBatch() public {
+        for (uint256 i = 2; i <= 25; i++) {
+            _register(i, ROOT_ADDR);
+        }
+
+        vm.warp(block.timestamp + 240 days);
+
+        uint8[] memory bigPools = new uint8[](50);
+        uint256[] memory bigIds = new uint256[](50);
+        vm.expectRevert("Invalid batch length");
+        matrix.batchSyncPositions(bigPools, bigIds);
+
+        uint8[] memory pools = new uint8[](20);
+        uint256[] memory ids = new uint256[](20);
+        for (uint256 j = 0; j < 20; j++) {
+            pools[j] = 1;
+            ids[j] = j;
+        }
+
+        uint256 gasBefore = gasleft();
+        matrix.batchSyncPositions(pools, ids);
+        uint256 gasUsed = gasBefore - gasleft();
+
+        assertLt(gasUsed, 10_000_000, "Max 20-position batch sync must stay well below BSC block limit");
+
+        (uint256 bal, uint256 syncedLiab, , ) = matrix.getRealTimeSolvency();
+        assertGe(bal, syncedLiab, "Solvency must hold after max batch sync");
+    }
+
+    function test_MultiLevel_Full240DayCycle_Solvency() public {
+        address u2 = _register(2, ROOT_ADDR);
+        address u3 = _register(3, ROOT_ADDR);
+        address u4 = _register(4, ROOT_ADDR);
+
+        for (uint256 i = 5; i <= 15; i++) {
+            _register(i, u2);
+        }
+        for (uint256 i = 16; i <= 25; i++) {
+            _register(i, u3);
+        }
+        for (uint256 i = 26; i <= 35; i++) {
+            _register(i, u4);
+        }
+
+        vm.warp(block.timestamp + 240 days);
+
+        uint8[] memory pools = new uint8[](10);
+        uint256[] memory ids = new uint256[](10);
+        for (uint256 k = 0; k < 10; k++) {
+            pools[k] = 1;
+            ids[k] = k;
+        }
+        matrix.batchSyncPositions(pools, ids);
+
+        vm.prank(ROOT_ADDR);
+        matrix.claimPosition(1, 0);
+
+        (uint256 bal, uint256 syncedLiab, , ) = matrix.getRealTimeSolvency();
+        assertGe(bal, syncedLiab, "Multi-level & full 240-day cycle liabilities must remain 100% solvent");
+    }
+
+    function test_DeepAccounting_AllReserves_And_FutureLiabilities() public {
+        address u2 = _register(2, ROOT_ADDR);
+        address u3 = _register(3, ROOT_ADDR);
+        address u4 = _register(4, ROOT_ADDR);
+
+        for (uint256 i = 5; i <= 16; i++) {
+            _register(i, u2);
+        }
+        for (uint256 i = 17; i <= 28; i++) {
+            _register(i, u3);
+        }
+        for (uint256 i = 29; i <= 40; i++) {
+            _register(i, u4);
+        }
+
+        vm.warp(block.timestamp + 240 days);
+
+        for (uint256 batch = 0; batch < 2; batch++) {
+            uint8[] memory pools = new uint8[](20);
+            uint256[] memory ids = new uint256[](20);
+            for (uint256 idx = 0; idx < 20; idx++) {
+                pools[idx] = 1;
+                ids[idx] = (batch * 20) + idx;
+            }
+            matrix.batchSyncPositions(pools, ids);
+        }
+
+        uint256 totalPositionProtectedLiabilities = 0;
+        for (uint8 p = 1; p <= 4; p++) {
+            uint256 count = matrix.poolPositionCount(p);
+            for (uint256 posId = 0; posId < count; posId++) {
+                (
+                    , , , , , ,
+                    uint256 pendingPayout,
+                    uint256 retopupReserve,
+                    uint256 upgradeReserve,
+                    , , , ,
+                ) = matrix.poolPositions(p, posId);
+
+                totalPositionProtectedLiabilities += (pendingPayout + retopupReserve + upgradeReserve);
+            }
+        }
+
+        (uint256 contractBalance, uint256 syncedLiab, uint256 surplus, bool isSolvent) = matrix.getRealTimeSolvency();
+
+        assertTrue(isSolvent, "Contract must report isSolvent == true across all reserves");
+        assertEq(syncedLiab, totalPositionProtectedLiabilities, "Checkpointed liabilities must equal sum of pending + re-topup + upgrade reserves");
+        assertEq(contractBalance, syncedLiab + surplus, "Contract USDT balance must reconcile liabilities + surplus");
+        assertGe(contractBalance, totalPositionProtectedLiabilities, "Contract USDT must cover 100% of all reserves");
+    }
+}
