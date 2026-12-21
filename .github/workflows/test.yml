@@ -6,4 +6,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: foundry-rs/foundry-toolchain@v1
-      - run: forge init --force --no-git && forge test -vvv
+      - name: Setup Foundry & Run Tests
+        run: |
+          forge init --force --no-git
+          rm -f src/Counter.sol test/Counter.t.sol script/Counter.s.sol
+          forge test -vvv
+          
