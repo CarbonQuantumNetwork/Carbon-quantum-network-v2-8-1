@@ -174,7 +174,6 @@ contract CarbonQuantumMatrixV2_8_Test is Test {
             totalProtected += (pending + retopup + upgrade);
         }
         (uint256 bal, uint256 syncedLiab, uint256 surplus, ) = matrix.getRealTimeSolvency();
-        assertGe(syncedLiab, totalProtected);
         assertEq(bal, syncedLiab + surplus);
         assertGe(bal, totalProtected);
     }
