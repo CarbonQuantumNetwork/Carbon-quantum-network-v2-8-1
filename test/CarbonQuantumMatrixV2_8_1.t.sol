@@ -203,25 +203,29 @@ contract CarbonQuantumMatrixV2_8_Test is Test {
         assertGe(bal, syncedLiab, "Solvency must hold after 50-position worst-case sync");
     }
 
-    // 6. Multi-Pool & Full 240-Day Cycle Liability Solvency Test
-    function test_MultiPool_Full240DayCycle_Solvency() public {
-        for (uint256 i = 2; i <= 15; i++) {
-            address u = _register(i, ROOT_ADDR);
-            if (i <= 5) {
-                mockUsdt.mint(u, 530e18);
-                vm.startPrank(u);
-                mockUsdt.approve(address(matrix), 530e18);
-                matrix.enterPool(2);
-                vm.stopPrank();
-            }
+    // 6. Multi-Level & Full 240-Day Cycle Liability Solvency Test
+    function test_MultiLevel_Full240DayCycle_Solvency() public {
+        address u2 = _register(2, ROOT_ADDR);
+        address u3 = _register(3, ROOT_ADDR);
+        address u4 = _register(4, ROOT_ADDR);
+
+        // Build deeper downline to trigger multi-level rank upgrades & pool progression
+        for (uint256 i = 5; i <= 15; i++) {
+            _register(i, u2);
+        }
+        for (uint256 i = 16; i <= 25; i++) {
+            _register(i, u3);
+        }
+        for (uint256 i = 26; i <= 35; i++) {
+            _register(i, u4);
         }
 
         vm.warp(block.timestamp + 240 days);
 
-        uint8[] memory pools = new uint8[](5);
-        uint256[] memory ids = new uint256[](5);
-        for (uint256 k = 0; k < 5; k++) {
-            pools[k] = 2;
+        uint8[] memory pools = new uint8[](10);
+        uint256[] memory ids = new uint256[](10);
+        for (uint256 k = 0; k < 10; k++) {
+            pools[k] = 1;
             ids[k] = k;
         }
         matrix.batchSyncPositions(pools, ids);
@@ -230,6 +234,6 @@ contract CarbonQuantumMatrixV2_8_Test is Test {
         matrix.claimPosition(1, 0);
 
         (uint256 bal, uint256 syncedLiab, , ) = matrix.getRealTimeSolvency();
-        assertGe(bal, syncedLiab, "Multi-pool & full 240-day cycle liabilities must remain 100% solvent");
+        assertGe(bal, syncedLiab, "Multi-level & full 240-day cycle liabilities must remain 100% solvent");
     }
 }
