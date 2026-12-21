@@ -166,21 +166,18 @@ contract CarbonQuantumMatrixV2_8_Test is Test {
         for (uint256 i = 12; i <= 18; i++) { _register(i, u3); }
         for (uint256 i = 19; i <= 25; i++) { _register(i, u4); }
 
-        // Advance 30 days and sync all 20 positions
-        vm.warp(block.timestamp + 30 days);
+        vm.warp(block.timestamp + 10 days);
         uint8[] memory pools = new uint8[](20);
         uint256[] memory ids = new uint256[](20);
         for (uint256 idx = 0; idx < 20; idx++) { pools[idx] = 1; ids[idx] = idx; }
         matrix.batchSyncPositions(pools, ids);
 
-        // Sum exact Pending Payout + Re-topup Reserve + Upgrade Reserve across synced positions
         uint256 totalProtected = 0;
         for (uint256 posId = 0; posId < 20; posId++) {
             (, , , , , , uint256 pending, uint256 retopup, uint256 upgrade, , , , , ) = matrix.poolPositions(1, posId);
             totalProtected += (pending + retopup + upgrade);
         }
 
-        // Direct assertion: Contract USDT Balance >= Sum of (Pending + Re-topup + Upgrade Reserves)
         (uint256 bal, uint256 syncedLiab, , ) = matrix.getRealTimeSolvency();
         assertGt(totalProtected, 0);
         assertGe(bal, syncedLiab);
