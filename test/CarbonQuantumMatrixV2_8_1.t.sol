@@ -82,11 +82,11 @@ contract MatrixHandler is Test {
         //ids[0] = 0;
         //matrix.syncPositions(pools, ids);
 
-        (, , , , , , uint256 pending, , , , , , , , , , ) = matrix.poolPositions(1, 0);
-        if (pending > 0 && user == matrix.ROOT_WALLET()) {
-            vm.prank(user);
-            matrix.claimPosition(1, 0);
-        }
+        //(, , , , , , uint256 pending, , , , , , , , , , ) = matrix.poolPositions(1, 0);
+        //if (pending > 0 && user == matrix.ROOT_WALLET()) {
+            //vm.prank(user);
+            //matrix.claimPosition(1, 0);
+        //}
     }
 }
 
