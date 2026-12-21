@@ -34,10 +34,10 @@ jobs:
           if [ ! -d ".git" ]; then git init; fi
           if [ ! -d "lib/forge-std" ]; then forge install foundry-rs/forge-std; fi
 
-      - name: Build & Run Tests
+      - name: Build & Run Tests with Gas Report
         run: |
           forge build
-          forge test -vvv
+          forge test -vvv --gas-report
 
   slither-scan:
     name: Slither Static Security Analysis
