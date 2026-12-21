@@ -76,17 +76,17 @@ contract MatrixHandler is Test {
 
     function syncAndClaim(uint256 userSeed) external {
         address user = registeredUsers[userSeed % registeredUsers.length];
-        //uint8[] memory pools = new uint8[](1);
-        //uint256[] memory ids = new uint256[](1);
-        //pools[0] = 1;
-        //ids[0] = 0;
-        //matrix.syncPositions(pools, ids);
+        uint8[] memory pools = new uint8[](1);
+        uint256[] memory ids = new uint256[](1);
+        pools[0] = 1;
+        ids[0] = 0;
+        matrix.batchSyncPositions(pools, ids);
 
-        //(, , , , , , uint256 pending, , , , , , , , , , ) = matrix.poolPositions(1, 0);
-        //if (pending > 0 && user == matrix.ROOT_WALLET()) {
-            //vm.prank(user);
-            //matrix.claimPosition(1, 0);
-        //}
+        (, , , , , , uint256 pending, , , , , , , ) = matrix.poolPositions(1, 0);
+        if (pending > 0 && user == matrix.ROOT_WALLET()) {
+            vm.prank(user);
+            matrix.claimPosition(1, 0);
+        }
     }
 }
 
@@ -143,42 +143,38 @@ contract CarbonQuantumMatrixV2_8_Test is Test {
         _register(3, ROOT_ADDR);
         _register(4, ROOT_ADDR);
 
-        //(, , , uint8 rank, , , , , , , , , , , , bool active, ) = matrix.poolPositions(1, 0);
-        //assertEq(rank, 1, "Root should instantly reach Rank 1 without queue");
-        //assertTrue(active, "Rank 1 rate should be active");
+        (, , , uint8 rank, , , , , , , , , , bool isPermanentlyInactive) = matrix.poolPositions(1, 0);
+        assertEq(rank, 1, "Root should immediately reach Rank 1");
+        assertFalse(isPermanentlyInactive, "Rank 1 should not be permanently inactive");
 
         vm.warp(block.timestamp + 10 days);
         vm.prank(ROOT_ADDR);
         matrix.claimPosition(1, 0);
-
-        // 10 days * $0.65/day = $6.50 USDT
-        assertEq(mockUsdt.balanceOf(ROOT_ADDR), 6.5e18, "Exact $6.50 payout expected");
+        assertEq(mockUsdt.balanceOf(ROOT_ADDR), 6.5e18, "Rank 1 10-day payout should be $6.50");
     }
 
-    // 3. Fuzz Test: Arithmetic Batch Capping Reset & Solvency
-    function testFuzz_CheckpointAndBatchReset(uint256 elapsedDays) public {
-        elapsedDays = bound(elapsedDays, 1, 240);
+    // 3. Fuzz Test: Random Time Warp & Batch Sync Solvency
+    function testFuzz_CheckpointAndBatch(uint256 warpDays) public {
+        warpDays = bound(warpDays, 1, 250);
+        _register(2, ROOT_ADDR);
+        _register(3, ROOT_ADDR);
+        _register(4, ROOT_ADDR);
 
-        for (uint256 i = 2; i <= 13; i++) {
-            address sponsor = (i <= 11) ? ROOT_ADDR : address(uint160(0x10002));
-            _register(i, sponsor);
-        }
+        vm.warp(block.timestamp + (warpDays * 1 days));
 
-        vm.warp(block.timestamp + (elapsedDays * 1 days));
-
-        //uint8[] memory pools = new uint8[](1);
-        //uint256[] memory ids = new uint256[](1);
-        //pools[0] = 1;
-        //ids[0] = 0;
-        //matrix.syncPositions(pools, ids);
+        uint8[] memory pools = new uint8[](1);
+        uint256[] memory ids = new uint256[](1);
+        pools[0] = 1;
+        ids[0] = 0;
+        matrix.batchSyncPositions(pools, ids);
 
         (uint256 bal, uint256 syncedLiab, , ) = matrix.getRealTimeSolvency();
-        assertGe(bal, syncedLiab, "Contract balance must always cover synced liabilities");
+        assertGe(bal, syncedLiab, "Contract USDT balance must cover checkpointed liabilities");
     }
 
-    // 4. Stateful Invariant: Global Solvency Always Holds
-    function invariant_GlobalSolvencyNeverViolated() public view {
+    // 4. Invariant Test: Strict Solvency Across Random Actions
+    function invariant_StrictSolvency() public view {
         (uint256 bal, uint256 syncedLiab, , ) = matrix.getRealTimeSolvency();
-        assertGe(bal, syncedLiab, "INVARIANT BROKEN: Insolvency detected");
+        assertGe(bal, syncedLiab, "Invariant violated: USDT balance < checkpointed liabilities");
     }
 }
