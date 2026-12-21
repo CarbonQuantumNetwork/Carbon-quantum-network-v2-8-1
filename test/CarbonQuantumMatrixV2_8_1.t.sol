@@ -178,17 +178,24 @@ contract CarbonQuantumMatrixV2_8_Test is Test {
         assertGe(bal, syncedLiab, "Invariant violated: USDT balance < checkpointed liabilities");
     }
 
-    // 5. Worst-Case Gas Stress Test: Batch Sync 50 Active Positions Simultaneously
-    function test_WorstCase_BatchSyncGas_50Positions() public {
-        for (uint256 i = 2; i <= 50; i++) {
+    // 5. Worst-Case Gas Stress Test: Max Allowed Batch Sync (25 Positions) & Limit Guard
+    function test_WorstCase_BatchSyncGas_MaxBatch() public {
+        for (uint256 i = 2; i <= 26; i++) {
             _register(i, ROOT_ADDR);
         }
 
         vm.warp(block.timestamp + 240 days);
 
-        uint8[] memory pools = new uint8[](50);
-        uint256[] memory ids = new uint256[](50);
-        for (uint256 j = 0; j < 50; j++) {
+        // Verify oversized batch (50) is safely rejected by contract guard
+        uint8[] memory bigPools = new uint8[](50);
+        uint256[] memory bigIds = new uint256[](50);
+        vm.expectRevert("Invalid batch length");
+        matrix.batchSyncPositions(bigPools, bigIds);
+
+        // Execute max allowed batch (25 positions) & verify gas safety
+        uint8[] memory pools = new uint8[](25);
+        uint256[] memory ids = new uint256[](25);
+        for (uint256 j = 0; j < 25; j++) {
             pools[j] = 1;
             ids[j] = j;
         }
@@ -197,10 +204,10 @@ contract CarbonQuantumMatrixV2_8_Test is Test {
         matrix.batchSyncPositions(pools, ids);
         uint256 gasUsed = gasBefore - gasleft();
 
-        assertLt(gasUsed, 15_000_000, "Worst-case 50-position batch sync must stay well below BSC block limit");
+        assertLt(gasUsed, 10_000_000, "Max 25-position batch sync must stay well below BSC block limit");
 
         (uint256 bal, uint256 syncedLiab, , ) = matrix.getRealTimeSolvency();
-        assertGe(bal, syncedLiab, "Solvency must hold after 50-position worst-case sync");
+        assertGe(bal, syncedLiab, "Solvency must hold after max batch sync");
     }
 
     // 6. Multi-Level & Full 240-Day Cycle Liability Solvency Test
@@ -209,7 +216,6 @@ contract CarbonQuantumMatrixV2_8_Test is Test {
         address u3 = _register(3, ROOT_ADDR);
         address u4 = _register(4, ROOT_ADDR);
 
-        // Build deeper downline to trigger multi-level rank upgrades & pool progression
         for (uint256 i = 5; i <= 15; i++) {
             _register(i, u2);
         }
