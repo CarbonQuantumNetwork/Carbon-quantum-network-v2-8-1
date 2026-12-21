@@ -57,10 +57,10 @@ jobs:
           solc-select install 0.8.20
           solc-select use 0.8.20
 
-      - name: Run Slither Security Audit
+      - name: Run Slither Security Audit (Strict High/Critical Gate)
         run: |
-          slither src/CarbonQuantumMatrixV2_8_1.sol --solc-args "--via-ir --optimize" --exclude-informational --exclude-low || true
-          slither src/CarbonQuantumMatrixV2_8_1.sol --solc-args "--via-ir --optimize" --checklist > SLITHER_AUDIT_REPORT.md || true
+          slither src/CarbonQuantumMatrixV2_8_1.sol --solc-args "--via-ir --optimize" --exclude-informational --exclude-low --exclude-medium --fail-high
+          slither src/CarbonQuantumMatrixV2_8_1.sol --solc-args "--via-ir --optimize" --checklist --fail-none > SLITHER_AUDIT_REPORT.md
 
       - name: Upload Security Report Artifact
         uses: actions/upload-artifact@v4
