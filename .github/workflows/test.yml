@@ -20,11 +20,11 @@ jobs:
 
       - name: Configure Foundry & Install Dependencies
         run: |
-          mkdir -p lib
-          if [ ! -d "lib/forge-std" ]; then
-            git clone --depth 1 https://github.com lib/forge-std
-          fi
-          printf "[profile.default]\nsrc = 'src'\nout = 'out'\nlibs = ['lib']\nsolc = '0.8.20'\noptimizer = true\noptimizer_runs = 200\n" > foundry.toml
+          printf '[profile.default]\nsrc = "src"\nout = "out"\nlibs = ["lib"]\nsolc_version = "0.8.20"\noptimizer = true\noptimizer_runs = 200\nvia_ir = true\nremappings = ["forge-std/=lib/forge-std/src/"]\n' > foundry.toml
+          git config --global user.email "ci@example.com"
+          git config --global user.name "CI"
+          if [ ! -d ".git" ]; then git init; fi
+          if [ ! -d "lib/forge-std" ]; then forge install foundry-rs/forge-std; fi
 
       - name: Build & Run Tests
         run: |
