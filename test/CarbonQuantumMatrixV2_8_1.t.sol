@@ -43,11 +43,11 @@ contract MockERC20 {
 }
 
 contract MatrixHandler is Test {
-    CarbonQuantumMatrixV2_8_1 public matrix;
+    CarbonQuantumMatrixV2_8 public matrix;
     MockERC20 public usdt;
     address[] public registeredUsers;
 
-    constructor(CarbonQuantumMatrixV2_8_1 _matrix, MockERC20 _usdt, address root) {
+    constructor(CarbonQuantumMatrixV2_8_matrix, MockERC20 _usdt, address root) {
         matrix = _matrix;
         usdt = _usdt;
         registeredUsers.push(root);
@@ -90,8 +90,8 @@ contract MatrixHandler is Test {
     }
 }
 
-contract CarbonQuantumMatrixV2_8_1Test is Test {
-    CarbonQuantumMatrixV2_8_1 public matrix;
+contract CarbonQuantumMatrixV2_8_Test is Test {
+    CarbonQuantumMatrixV2_8 public matrix;
     MockERC20 public mockUsdt;
     MockERC20 public mockCarbon;
     MatrixHandler public handler;
@@ -105,7 +105,7 @@ contract CarbonQuantumMatrixV2_8_1Test is Test {
         mockUsdt = MockERC20(USDT_ADDR);
 
         mockCarbon = new MockERC20("CARBON QUANTUM NETWORK", "CARBON");
-        matrix = new CarbonQuantumMatrixV2_8_1(address(mockCarbon));
+        matrix = new CarbonQuantumMatrixV2_8(address(mockCarbon));
         mockCarbon.mint(address(matrix), 249_000e18);
 
         // Fund $2,756 Genesis Reserve
