@@ -1,0 +1,9 @@
+name: Foundry Audit Tests
+on: [push, pull_request]
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: foundry-rs/foundry-toolchain@v1
+      - run: forge init --force --no-git && forge test -vvv
